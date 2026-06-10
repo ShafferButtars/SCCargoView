@@ -1,0 +1,110 @@
+{
+	"Ships": [
+		{
+			"Name": "Constellation Taurus",
+			"Manufacturer": "RSI",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "Elevator",
+					"Width": 4,
+					"Height": 3,
+					"Length": 14,
+					"MaxSize": 32
+				},
+				{
+					"Name": "Shielded",
+					"IsHidden": true,
+					"Mechanism": "Manual",
+					"Width": 2,
+					"Height": 1,
+					"Length": 3,
+					"MaxSize": 2
+				}
+			]
+		},
+		{
+			"Name": "Avenger Titan",
+			"Manufacturer": "Aegis",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 2,
+					"Height": 1,
+					"Length": 4,
+					"MaxSize": 4
+				}
+			]
+		},
+		{
+			"Name": "Shiv",
+			"Manufacturer": "Grey's Market",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 2,
+					"Height": 2,
+					"Length": 8,
+					"MaxSize": 32
+				}
+			]
+		}
+	],
+	"Containers": [
+		{
+			"Name": "1 SCU",
+			"Size": 1,
+			"Width": 1,
+			"Height": 1,
+			"Length": 1,
+			"Color": "Blue"
+		}, {
+			"Name": "2 SCU",
+			"Size": 2,
+			"Width": 1,
+			"Height": 1,
+			"Length": 2,
+			"Color": "Purple"
+		}, {
+			"Name": "4 SCU",
+			"Size": 4,
+			"Width": 2,
+			"Height": 1,
+			"Length": 2,
+			"Color": "Red"
+		}, {
+			"Name": "8 SCU",
+			"Size": 8,
+			"Width": 2,
+			"Height": 2,
+			"Length": 2,
+			"Color": "Orange"
+		}, {
+			"Name": "16 SCU",
+			"Size": 16,
+			"Width": 2,
+			"Height": 2,
+			"Length": 4,
+			"Color": "Green"
+		}, {
+			"Name": "24 SCU",
+			"Size": 24,
+			"Width": 2,
+			"Height": 2,
+			"Length": 6,
+			"Color": "Yellow"
+		}, {
+			"Name": "32 SCU",
+			"Size": 32,
+			"Width": 2,
+			"Height": 2,
+			"Length": 8,
+			"Color": "Navy"
+		}
+	]
+}
