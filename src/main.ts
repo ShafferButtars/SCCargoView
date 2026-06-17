@@ -1,8 +1,10 @@
 import { loadCargoData } from './data';
 import { SceneView } from './scene';
+import { holdCapacity } from './placement';
 import { containerColor, hexCss } from './colors';
 import type { CargoData, Container, Ship } from './types';
 
+const manufacturerSelect = document.getElementById('manufacturer-select') as HTMLSelectElement;
 const select = document.getElementById('ship-select') as HTMLSelectElement;
 const info = document.getElementById('ship-info') as HTMLDivElement;
 const showHidden = document.getElementById('show-hidden') as HTMLInputElement;
@@ -16,7 +18,38 @@ let view: SceneView;
 let selected: Container | null = null;
 
 function currentShip(): Ship {
-  return data.Ships[select.selectedIndex];
+  // The ship <option> value is the true index into data.Ships, so this stays
+  // correct even when the list is filtered down to one manufacturer.
+  return data.Ships[Number(select.value)];
+}
+
+/** Fill the manufacturer filter: "All Ships" plus each distinct manufacturer, sorted. */
+function populateManufacturers(): void {
+  const names = [...new Set(data.Ships.map((s) => s.Manufacturer))].sort((a, b) => a.localeCompare(b));
+  manufacturerSelect.innerHTML = '';
+  const all = document.createElement('option');
+  all.value = '';
+  all.textContent = 'All Ships';
+  manufacturerSelect.appendChild(all);
+  for (const name of names) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    manufacturerSelect.appendChild(opt);
+  }
+}
+
+/** Fill the ship dropdown, honoring the manufacturer filter ('' = no filter). */
+function populateShips(): void {
+  const filter = manufacturerSelect.value;
+  select.innerHTML = '';
+  data.Ships.forEach((ship, i) => {
+    if (filter && ship.Manufacturer !== filter) return;
+    const opt = document.createElement('option');
+    opt.value = String(i);
+    opt.textContent = filter ? ship.Name : `${ship.Name} — ${ship.Manufacturer}`;
+    select.appendChild(opt);
+  });
 }
 
 function visibleHolds(ship: Ship) {
@@ -33,12 +66,16 @@ function update(): void {
 
 function renderInfo(ship: Ship): void {
   const holds = visibleHolds(ship);
-  const totalSCU = holds.reduce((sum, h) => sum + h.Width * h.Height * h.Length, 0);
+  const totalSCU = holds.reduce((sum, h) => sum + holdCapacity(h), 0);
   const rows = holds
     .map((h) => {
-      const scu = h.Width * h.Height * h.Length;
-      const tags = `max ${h.MaxSize}${h.IsHidden ? ', hidden' : ''}`;
-      return `<li><b>${h.Name}</b>: ${h.Width}&times;${h.Height}&times;${h.Length} = ${scu} SCU <span class="muted">(${tags})</span></li>`;
+      const cap = holdCapacity(h);
+      const bound = h.Width * h.Height * h.Depth;
+      const dims = `${h.Width}&times;${h.Height}&times;${h.Depth}`;
+      // For irregular hulls the bounding box overstates usable SCU, so show both.
+      const size = cap === bound ? `${dims} = ${cap} SCU` : `${dims} bound &middot; ${cap} SCU usable`;
+      const tags = `max ${h.MaxBoxSize}${h.IsHidden ? ', hidden' : ''}`;
+      return `<li><b>${h.Name}</b>: ${size} <span class="muted">(${tags})</span></li>`;
     })
     .join('');
   info.innerHTML = `
@@ -61,7 +98,7 @@ function buildPalette(): void {
 
 /** Grey out containers too big for every visible hold (can't go anywhere). */
 function updatePaletteEnabled(ship: Ship): void {
-  const maxAcross = Math.max(0, ...visibleHolds(ship).map((h) => h.MaxSize));
+  const maxAcross = Math.max(0, ...visibleHolds(ship).map((h) => h.MaxBoxSize));
   data.Containers.forEach((c, i) => {
     const btn = palette.children[i] as HTMLButtonElement;
     const disabled = c.Size > maxAcross;
@@ -110,17 +147,18 @@ function renderSummary(): void {
 async function main(): Promise<void> {
   data = await loadCargoData();
 
-  data.Ships.forEach((ship, i) => {
-    const opt = document.createElement('option');
-    opt.value = String(i);
-    opt.textContent = `${ship.Name} — ${ship.Manufacturer}`;
-    select.appendChild(opt);
-  });
+  populateManufacturers();
+  populateShips();
 
   view = new SceneView(canvas);
   view.onChange = renderSummary;
   buildPalette();
 
+  manufacturerSelect.addEventListener('change', () => {
+    populateShips();
+    deselect();
+    update();
+  });
   select.addEventListener('change', () => {
     deselect();
     update();

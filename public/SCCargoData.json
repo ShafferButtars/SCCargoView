@@ -10,8 +10,8 @@
 					"Mechanism": "Elevator",
 					"Width": 4,
 					"Height": 3,
-					"Length": 14,
-					"MaxSize": 32
+					"Depth": 14,
+					"MaxBoxSize": 32
 				},
 				{
 					"Name": "Shielded",
@@ -19,8 +19,8 @@
 					"Mechanism": "Manual",
 					"Width": 2,
 					"Height": 1,
-					"Length": 3,
-					"MaxSize": 2
+					"Depth": 3,
+					"MaxBoxSize": 2
 				}
 			]
 		},
@@ -34,8 +34,8 @@
 					"Mechanism": "Ramp",
 					"Width": 2,
 					"Height": 1,
-					"Length": 4,
-					"MaxSize": 4
+					"Depth": 4,
+					"MaxBoxSize": 4
 				}
 			]
 		},
@@ -49,9 +49,241 @@
 					"Mechanism": "Ramp",
 					"Width": 2,
 					"Height": 2,
-					"Length": 8,
-					"MaxSize": 32
+					"Depth": 8,
+					"MaxBoxSize": 32
 				}
+			]
+		},
+		{
+			"Name": "Raft",
+			"Manufacturer": "Argo",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 8,
+					"Height": 2,
+					"Depth": 12,
+					"MaxBoxSize": 32
+				}
+			]
+		},
+		{
+			"Name": "Asgard",
+			"Manufacturer": "Anvil",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 5,
+					"Height": 4,
+					"Depth": 9,
+					"MaxBoxSize": 32
+				}
+			]
+		},
+		{
+			"Name": "Corsair",
+			"Manufacturer": "Drake",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 4,
+					"Height": 2,
+					"Depth": 9,
+					"MaxBoxSize": 32
+				}
+			]
+		},
+		{
+			"Name": "Golem OX",
+			"Manufacturer": "Drake",
+			"Holds": [
+				{
+					"Name": "Main",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 4,
+					"Height": 2,
+					"Depth": 8,
+					"MaxBoxSize": 32
+				}
+			]
+		},
+		{
+			"Name": "Caterpillar",
+			"Manufacturer": "Drake",
+			"Holds": [
+				{
+					"Name": "Front",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 5,
+					"Height": 3,
+					"Depth": 6,
+					"MaxBoxSize": 16,
+					"Sections": [
+						{ "X": 0, "Y": 0, "Z": 0, "Width": 5, "Height": 2, "Depth": 6 },
+						{ "X": 0, "Y": 2, "Z": 0, "Width": 5, "Height": 1, "Depth": 4 }
+					]
+				},
+				{
+					"Name": "Main 1",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 7,
+					"Height": 4,
+					"Depth": 5,
+					"MaxBoxSize": 24,
+					"Sections": [
+						{ "X": 0, "Y": 0, "Z": 0, "Width": 6, "Height": 4, "Depth": 4 },
+						{ "X": 6, "Y": 0, "Z": 0, "Width": 1, "Height": 2, "Depth": 4 },
+						{ "X": 0, "Y": 0, "Z": 4, "Width": 5, "Height": 4, "Depth": 1 }
+					]
+				},
+				{
+					"Name": "Main 2",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 7,
+					"Height": 4,
+					"Depth": 5,
+					"MaxBoxSize": 24,
+					"Sections": [
+						{ "X": 0, "Y": 0, "Z": 0, "Width": 6, "Height": 4, "Depth": 4 },
+						{ "X": 6, "Y": 0, "Z": 0, "Width": 1, "Height": 2, "Depth": 4 },
+						{ "X": 0, "Y": 0, "Z": 4, "Width": 5, "Height": 4, "Depth": 1 }
+					]
+				},
+				{
+					"Name": "Main 3",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 7,
+					"Height": 4,
+					"Depth": 5,
+					"MaxBoxSize": 24,
+					"Sections": [
+						{ "X": 0, "Y": 0, "Z": 0, "Width": 6, "Height": 4, "Depth": 4 },
+						{ "X": 6, "Y": 0, "Z": 0, "Width": 1, "Height": 2, "Depth": 4 },
+						{ "X": 0, "Y": 0, "Z": 4, "Width": 5, "Height": 4, "Depth": 1 }
+					]
+				},
+				{
+					"Name": "Main 4",
+					"IsHidden": false,
+					"Mechanism": "Ramp",
+					"Width": 7,
+					"Height": 4,
+					"Depth": 5,
+					"MaxBoxSize": 24,
+					"Sections": [
+						{ "X": 0, "Y": 0, "Z": 0, "Width": 6, "Height": 4, "Depth": 4 },
+						{ "X": 6, "Y": 0, "Z": 0, "Width": 1, "Height": 2, "Depth": 4 },
+						{ "X": 0, "Y": 0, "Z": 4, "Width": 5, "Height": 4, "Depth": 1 }
+					]
+				}
+			]
+		},
+		{
+			"Name": "Hull-A",
+			"Manufacturer": "MISC",
+			"Holds": [
+				{
+					"Name": "Bottom Left",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 4,
+					"MaxBoxSize": 16,
+					"Row": 0,
+					"Tier": 0
+				},
+				{
+					"Name": "Bottom Right",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 4,
+					"MaxBoxSize": 16,
+					"Row": 0,
+					"Tier": 0
+				},
+				{
+					"Name": "Top Left",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 4,
+					"MaxBoxSize": 16,
+					"Row": 0,
+					"Tier": 1
+				},
+				{
+					"Name": "Top Right",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 4,
+					"MaxBoxSize": 16,
+					"Row": 0,
+					"Tier": 1
+				}
+			]
+		},
+		{
+			"Name": "Starlancer Max",
+			"Manufacturer": "MISC",
+			"Holds": [
+				{
+					"Name": "Front Left",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 3,
+					"Depth": 8,
+					"MaxBoxSize": 32,
+					"Row": 0
+				},
+				{
+					"Name": "Front Right",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 3,
+					"Depth": 8,
+					"MaxBoxSize": 32,
+					"Row": 0
+				},
+				{
+					"Name": "Back Left",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 8,
+					"MaxBoxSize": 32,
+					"Row": 1
+				},
+				{
+					"Name": "Back Right",
+					"IsHidden": false,
+					"Mechanism": "External",
+					"Width": 2,
+					"Height": 2,
+					"Depth": 8,
+					"MaxBoxSize": 32,
+					"Row": 1
+				}
+
 			]
 		}
 	],

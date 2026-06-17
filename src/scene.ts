@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Container, Hold, Ship } from './types';
+import type { Container, Hold, HoldSection, Ship } from './types';
 import {
   makeHoldState,
+  holdSections,
   evaluateDrop,
   placeBox,
   canRemove,
@@ -187,16 +188,11 @@ export class SceneView {
       return;
     }
 
-    const totalLength =
-      holds.reduce((sum, h) => sum + h.Length, 0) + HOLD_GAP * (holds.length - 1);
-    let zCursor = -totalLength / 2;
-
-    holds.forEach((hold, i) => {
-      const view = this.buildHoldView(hold, i);
-      view.group.position.set(-hold.Width / 2, 0, zCursor);
+    layoutHolds(holds).forEach(({ hold, index, x, y, z }) => {
+      const view = this.buildHoldView(hold, index);
+      view.group.position.set(x, y, z);
       this.holdsGroup.add(view.group);
       this.holdViews.push(view);
-      zCursor += hold.Length + HOLD_GAP;
     });
 
     this.frameHolds();
@@ -225,7 +221,7 @@ export class SceneView {
     const bySize = new Map<number, { container: Container; count: number }>();
 
     for (const hv of this.holdViews) {
-      capacity += hv.state.W * hv.state.H * hv.state.L;
+      capacity += hv.state.capacity;
       for (const box of hv.state.boxes) {
         used += box.container.Size;
         const entry = bySize.get(box.container.Size) ?? { container: box.container, count: 0 };
@@ -344,7 +340,7 @@ export class SceneView {
       fp,
       pick.cellX,
       pick.cellZ,
-      pick.holdView.state.hold.MaxSize,
+      pick.holdView.state.hold.MaxBoxSize,
       this.selected.Size,
     );
     if (!drop.valid) return;
@@ -388,7 +384,7 @@ export class SceneView {
       fp,
       pick.cellX,
       pick.cellZ,
-      pick.holdView.state.hold.MaxSize,
+      pick.holdView.state.hold.MaxBoxSize,
       this.selected.Size,
     );
     this.updateGhost(fp);
@@ -431,7 +427,7 @@ export class SceneView {
       ds.fp,
       pick.cellX - ds.offsetX,
       pick.cellZ - ds.offsetZ,
-      pick.holdView.state.hold.MaxSize,
+      pick.holdView.state.hold.MaxBoxSize,
       ds.container.Size,
     );
     this.updateGhost(ds.fp);
@@ -450,7 +446,7 @@ export class SceneView {
         ds.fp,
         pick.cellX - ds.offsetX,
         pick.cellZ - ds.offsetZ,
-        target.state.hold.MaxSize,
+        target.state.hold.MaxBoxSize,
         ds.container.Size,
       );
       if (drop.valid) {
@@ -471,7 +467,7 @@ export class SceneView {
       ds.fp,
       ds.origX,
       ds.origZ,
-      ds.origHold.state.hold.MaxSize,
+      ds.origHold.state.hold.MaxBoxSize,
       ds.container.Size,
     );
     const restY = drop.valid ? drop.restY : 0;
@@ -525,7 +521,7 @@ export class SceneView {
 
   private buildHoldView(hold: Hold, index: number): HoldView {
     const group = new THREE.Group();
-    const { Width: W, Height: H, Length: L } = hold;
+    const { Width: W, Height: H, Depth: L } = hold;
     const volumeColor = hold.IsHidden ? COLOR_VOLUME_HIDDEN : COLOR_VOLUME;
 
     const floor = new THREE.Mesh(
@@ -540,16 +536,12 @@ export class SceneView {
 
     group.add(makeFloorGrid(W, L, COLOR_GRID));
 
-    const boxGeo = new THREE.BoxGeometry(W, H, L);
-    const volume = new THREE.LineSegments(
-      new THREE.EdgesGeometry(boxGeo),
-      new THREE.LineBasicMaterial({ color: volumeColor }),
-    );
-    boxGeo.dispose();
-    volume.position.set(W / 2, H / 2, L / 2);
-    group.add(volume);
+    // Outline only the union's feature edges (its stepped silhouette), so the
+    // seams where sections meet don't clutter the view. A plain box hold reduces
+    // to the 12 edges of a single box.
+    group.add(buildHullEdges(holdSections(hold), W, H, L, volumeColor));
 
-    const label = makeTextSprite(`${hold.Name}  ·  max ${hold.MaxSize}`, volumeColor);
+    const label = makeTextSprite(`${hold.Name}  ·  max ${hold.MaxBoxSize}`, volumeColor);
     label.position.set(W / 2, H + 0.9, L / 2);
     group.add(label);
 
@@ -659,12 +651,155 @@ export class SceneView {
   };
 }
 
+interface HoldPlacement {
+  hold: Hold;
+  /** array index in ship.Holds — kept stable for pick mapping (userData.holdIndex) */
+  index: number;
+  /** min-corner world position */
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * 3D grid layout of a ship's holds. Holds sharing a (Row, Tier) sit side-by-side
+ * along X; rows run front (+Z) → back; tiers stack from the floor (Y=0) up. The
+ * grid is centred on X and Z, and rests on the floor in Y. A row is as deep as
+ * its deepest hold and a tier as tall as its tallest, so holds align into tracks.
+ * Defaults (Row = array index, Tier = 0) reproduce the plain front→back layout.
+ */
+function layoutHolds(holds: Hold[]): HoldPlacement[] {
+  const cells = holds.map((hold, index) => ({
+    hold,
+    index,
+    row: hold.Row ?? index,
+    tier: hold.Tier ?? 0,
+  }));
+
+  const rows = [...new Set(cells.map((c) => c.row))].sort((a, b) => a - b);
+  const tiers = [...new Set(cells.map((c) => c.tier))].sort((a, b) => a - b);
+
+  const rowDepth = new Map<number, number>();
+  for (const r of rows) {
+    rowDepth.set(r, Math.max(...cells.filter((c) => c.row === r).map((c) => c.hold.Depth)));
+  }
+  const tierHeight = new Map<number, number>();
+  for (const t of tiers) {
+    tierHeight.set(t, Math.max(...cells.filter((c) => c.tier === t).map((c) => c.hold.Height)));
+  }
+
+  // Z: rows front (+Z) → back, centred on 0; rowFront is each row's +Z edge.
+  const totalDepth = rows.reduce((s, r) => s + rowDepth.get(r)!, 0) + HOLD_GAP * (rows.length - 1);
+  const rowFront = new Map<number, number>();
+  let zCursor = totalDepth / 2;
+  for (const r of rows) {
+    rowFront.set(r, zCursor);
+    zCursor -= rowDepth.get(r)! + HOLD_GAP;
+  }
+
+  // Y: tiers bottom → top, resting on the floor (Y=0).
+  const tierBottom = new Map<number, number>();
+  let yCursor = 0;
+  for (const t of tiers) {
+    tierBottom.set(t, yCursor);
+    yCursor += tierHeight.get(t)! + HOLD_GAP;
+  }
+
+  // X: spread each (row, tier) group side-by-side in array order, centred on 0.
+  const groups = new Map<string, typeof cells>();
+  for (const c of cells) {
+    const key = `${c.row}|${c.tier}`;
+    const g = groups.get(key);
+    if (g) g.push(c);
+    else groups.set(key, [c]);
+  }
+  const xMin = new Map<number, number>();
+  for (const g of groups.values()) {
+    const groupWidth = g.reduce((s, c) => s + c.hold.Width, 0) + HOLD_GAP * (g.length - 1);
+    let xCursor = -groupWidth / 2;
+    for (const c of g) {
+      xMin.set(c.index, xCursor);
+      xCursor += c.hold.Width + HOLD_GAP;
+    }
+  }
+
+  return cells.map((c) => ({
+    hold: c.hold,
+    index: c.index,
+    x: xMin.get(c.index)!,
+    y: tierBottom.get(c.tier)!,
+    z: rowFront.get(c.row)! - c.hold.Depth,
+  }));
+}
+
 function footprintOf(c: Container, rotated: boolean): Footprint {
   // Yaw (around vertical): swap Width <-> Length, keep Height so the box still
   // rests on its proper bottom face. Square footprints (W === L) are unaffected.
   return rotated
     ? { w: c.Length, h: c.Height, l: c.Width }
     : { w: c.Width, h: c.Height, l: c.Length };
+}
+
+/**
+ * Wireframe outline of an irregular hull (a union of sub-boxes), drawing only its
+ * *feature* edges so coplanar seams where sections meet don't clutter the view.
+ *
+ * Voxelizes the union into a W×H×L cell grid, then for every grid edge inspects
+ * the (up to) 4 cells around it: an edge is a feature edge unless those cells form
+ * a flat face running straight through it. Concretely, with `n` of the 4 cells
+ * filled — n∈{1,3} is a convex/concave corner (draw); n===2 draws only when the
+ * two filled cells are diagonal (a true edge), and skips when they're adjacent
+ * (the edge sits mid-face); n∈{0,4} is empty space or solid interior (skip).
+ */
+function buildHullEdges(
+  sections: HoldSection[],
+  W: number,
+  H: number,
+  L: number,
+  color: number,
+): THREE.LineSegments {
+  const idx = (x: number, y: number, z: number): number => x + y * W + z * W * H;
+  const occ = new Uint8Array(W * H * L);
+  for (const s of sections) {
+    for (let z = s.Z; z < s.Z + s.Depth && z < L; z++)
+      for (let y = s.Y; y < s.Y + s.Height && y < H; y++)
+        for (let x = s.X; x < s.X + s.Width && x < W; x++) occ[idx(x, y, z)] = 1;
+  }
+  const cell = (x: number, y: number, z: number): number =>
+    x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= L ? 0 : occ[idx(x, y, z)];
+
+  // a,b,c,d are the 4 cells around an edge, laid out as a 2×2 in the perpendicular
+  // plane (a=(0,0) b=(0,1) c=(1,0) d=(1,1)).
+  const isFeature = (a: number, b: number, c: number, d: number): boolean => {
+    const n = a + b + c + d;
+    if (n === 1 || n === 3) return true;
+    if (n === 2) return (!!a && !!d && !b && !c) || (!!b && !!c && !a && !d);
+    return false;
+  };
+
+  const pts: number[] = [];
+  // edges along X — surrounding cells vary in (y,z)
+  for (let z = 0; z <= L; z++)
+    for (let y = 0; y <= H; y++)
+      for (let x = 0; x < W; x++)
+        if (isFeature(cell(x, y - 1, z - 1), cell(x, y - 1, z), cell(x, y, z - 1), cell(x, y, z)))
+          pts.push(x, y, z, x + 1, y, z);
+  // edges along Y — surrounding cells vary in (x,z)
+  for (let z = 0; z <= L; z++)
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x <= W; x++)
+        if (isFeature(cell(x - 1, y, z - 1), cell(x - 1, y, z), cell(x, y, z - 1), cell(x, y, z)))
+          pts.push(x, y, z, x, y + 1, z);
+  // edges along Z — surrounding cells vary in (x,y)
+  for (let z = 0; z < L; z++)
+    for (let y = 0; y <= H; y++)
+      for (let x = 0; x <= W; x++)
+        if (isFeature(cell(x - 1, y - 1, z), cell(x - 1, y, z), cell(x, y - 1, z), cell(x, y, z)))
+          pts.push(x, y, z, x, y, z + 1);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  return new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color }));
 }
 
 function makeFloorGrid(width: number, length: number, color: number): THREE.LineSegments {

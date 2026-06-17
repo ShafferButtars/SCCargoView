@@ -29,10 +29,11 @@ SCU = Standard Cargo Unit. The grid is measured in SCU cells (1 cell = 1×1×1 S
 - The user maintains the game data themselves — **don't make speculative/test edits** to `SCCargoData.json`.
 - Schema is in `src/types.ts` (`Ship` → `Hold[]`, plus `Container[]`). Key rules:
   - **Invariant: container `Size === Width × Height × Length`** (SCU = cells occupied). Three rows (8/24/32 SCU) were buggy and fixed early. Keep this invariant when adding containers.
-  - **Axes: Width = X** (left/right), **Height = Y** (up), **Length = Z** (back/front).
-  - **`Holds[]` are ordered back → front** and rendered in that order along Z.
-  - **`Hold.MaxSize`** = hard access cap: a hold rejects any container with `Size > MaxSize`, independent of whether it would geometrically fit.
+  - **Axes: Width = X** (left/right), **Height = Y** (up), **Z = back/front** — holds/sections call this **`Depth`**, containers still call it **`Length`**.
+  - **Hold layout is a 3D grid** (`layoutHolds()` in `scene.ts`). Each hold has optional **`Row`** (front→back, Z) and **`Tier`** (vertical deck, Y); holds sharing a `Row`+`Tier` render **side-by-side along X** (left→right in array order). Defaults: `Row` = array index, `Tier` = 0 — so with neither set, holds lay out front→back (array[0] nearest the viewer, +Z), i.e. the original behavior. A row is sized to its deepest hold and a tier to its tallest (holds align into tracks); the grid is centered on X/Z and rests on the floor (Y=0), with `HOLD_GAP` between cells on every axis. All holds share one `holdsGroup`, so they orbit/zoom together.
+  - **`Hold.MaxBoxSize`** = hard access cap: a hold rejects any container with `Size > MaxBoxSize`, independent of whether it would geometrically fit.
   - **`Hold.IsHidden`** = concealed bay; off by default, "Show hidden holds" toggles it.
+  - **`Hold.Sections?`** = optional irregular (non-box) hull, a union of sub-boxes `{X,Y,Z,Width,Height,Depth}` (cell offsets/dims) inside the `Width×Height×Depth` bounding box. Omit for a plain full box. **Authored front-relative**: `X=0` left wall, `Y=0` floor, `Z=0` **front** (+Z) face — so a front-flush section is `Z=0`. (`holdSections()` converts `Z` to the engine's rear-relative indexing: `internalZ = Depth − Z − sectionDepth`.) Example: Caterpillar Front hold (5×3×6 bound) = a 5×2×6 base (`Z=0`) + a 5×1×4 front shelf (`Z=0`), leaving a 5×1×2 rear-top void.
   - `Hold.Mechanism` (Elevator/Ramp/Manual) — informational, currently unused.
 
 ## Files
@@ -58,6 +59,7 @@ height), not a 3D grid. This keeps drop/collision/removal trivial:
 - `placeBox(...)` raises the footprint's columns to `restY + h` and records the box.
 - `canRemove(state, box)` → box is removable **iff it is topmost in every column it occupies** (nothing stacked on it). `removeBox` lowers those columns back to `box.y`. ⇒ removal is **top-down only**, which preserves the gap-free invariant.
 - **Footprint is kept separate from container dims** so the upcoming **rotation** feature just passes a swapped `{w, h, l}` — no changes needed to the model.
+- **Irregular hulls (`Hold.Sections`):** `makeHoldState` precomputes per-column `colFloor`/`colCeil` (usable `y` span) from the section union — `colFloor < 0` ⇒ column outside the hull. `evaluateDrop` rejects footprints with any out-of-hull column, and headroom is checked **per column** against `colCeil` (not one flat `H`), so a tall box only fits where the hull is tall enough. `state.capacity` (Σ per-column span) replaces `W*H*L` for the summary. A plain box hold = one full-size section, so behavior is unchanged. `holdSections(hold)` returns the sections (defaulting to one full box), converting their front-relative `Z` to rear-relative, and is shared by the model and the renderer (the single choke point for that conversion). The renderer (`buildHullEdges`) voxelizes the union and draws only its **feature edges** (the stepped silhouette), so coplanar seams where sections meet aren't drawn — no interior clutter.
 
 ## Persistence (in-memory)
 
@@ -102,9 +104,9 @@ restart gunicorn. dadbot stays Node-free — the build happens here; only static
 
 ## Status — done
 
-Data load + ship picker · isometric hold rendering (1 SCU/cell, back→front layout, hidden-hold
-toggle) · container palette · click-to-place with gravity-drop, bounds, MaxSize, headroom, and
-full-support collision · right-click top-down removal · **90° yaw rotation** (`R`) · **drag-to-move** placed boxes (incl. across holds) · live load summary (used/free SCU + count per size) · **loads persist** across ship / hidden-hold toggles (in-memory, per session) · **Clear all cargo** button (per ship, confirmed).
+Data load + ship picker (+ **manufacturer filter**: "All Ships" default, per-session) · isometric hold rendering (1 SCU/cell, front→back layout, hidden-hold
+toggle) · container palette · click-to-place with gravity-drop, bounds, MaxBoxSize, headroom, and
+full-support collision · right-click top-down removal · **90° yaw rotation** (`R`) · **drag-to-move** placed boxes (incl. across holds) · **multi-hold ships** (3D grid layout via `Row`/`Tier`: front→back, side-by-side, stacked decks; shared orbit/zoom) · **irregular hulls** (`Hold.Sections` union of sub-boxes; per-column ceilings) · live load summary (used/free SCU + count per size; info panel shows **usable** capacity via `holdCapacity()`) · **loads persist** across ship / hidden-hold toggles (in-memory, per session) · **Clear all cargo** button (per ship, confirmed).
 
 ## Roadmap
 
@@ -122,5 +124,7 @@ Dropped: a shareable loadout URL — I proposed it repeatedly, but the user conf
 - Rotation is **yaw-only** (spins around vertical, swaps W↔L); boxes can't be tipped onto their side (keeps a consistent "up").
 - Removal is top-down only.
 - Pointing at a box's *vertical side face* can occasionally target the adjacent column; the ghost shows the real landing spot.
+- **Naming asymmetry (intentional):** holds/sections use `Depth` (Z) and `MaxBoxSize`; **containers still use `Length`** for their Z dim (`Size = Width × Height × Length`). Renamed holds/sections only, by user request — don't "fix" the container field.
+- **3D layout uses one `HOLD_GAP` (1.5) on every axis**, so stacked tiers float ~1.5 SCU above the deck below (decks don't sit flush). Cosmetic; make the Y gap separately tunable if the user wants tighter decks. Left/right within a `Row`+`Tier` group is **array order** (first = leftmost).
 - ~500 kB JS bundle is just Three.js (expected).
 - `npm audit` flags moderate issues in Vite's dev-only toolchain — not shipped; ignore for a local tool.
